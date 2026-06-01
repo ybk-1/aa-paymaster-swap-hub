@@ -1,141 +1,164 @@
-# AA Paymaster Swap Hub 项目tent": "# AA Paymaster Swap Hub 项目指南
+# AA Paymaster Swap Hub 项目指南
 
 ## 项目概述
 
-基于 ERC-4337 的智能合约钱包 + Paymaster + DEX Swap 中心，部署在 L2（Arbitrum/Optimism）。
-本项目将作为 Bitget 智能合约岗位的核心简历项目和黑客松项目。
+基于 ERC-4337 的智能合约钱包 + Paymaster + DEX Swap 中心，部署在 L2。
+目标是 Bitget 智能合约岗位的核心简历项目和黑客松项目。
 
 ## 技术栈
 
-- **智能合约语言**: Solidity（Foundry 框架）
+- **智能合约语言**: Solidity ^0.8.28（Foundry 框架）
 - **测试**: Foundry（单元测试 + 模糊测试 + 不变性测试）
 - **部署目标**: Arbitrum / Optimism（L2）
 - **安全分析**: Slither + Foundry PoC
 - **AI 辅助**: 使用 Claude 进行代码生成、优化与审计
 
-## 项目架构
+## 常用命令
 
-### 模块一：ERC-4337 智能合约钱包（Account Abstraction）
+```bash
+# 编译
+forge build
 
-- 实现 IAccount 接口（验证逻辑）
-- Session Key 授权机制（非 EOA 授权模式）
-- 批量交易执行（UserOp 合并）
-- 参考标准：ERC-4337, ERC-6900
+# 运行所有测试（详细模式）
+forge test -vv
 
-### 模块二：Paymaster
+# 运行特定测试
+forge test --match-contract SmartWalletTest -vv
 
-- 实现 IPaymaster 接口
-- Verifying Paymaster（签名验证）
-- Token Paymaster（使用 ERC-20 代币支付 Gas）
-- Gas 费估算与补贴逻辑
-- 参考标准：ERC-4337
+# 运行特定测试方法
+forge test --match-test test_SessionKey_FullFlow -vv
 
-### 模块三：DEX Swap 中心
+# 测试覆盖率（gas 报告）
+forge snapshot
 
-- Limit Order Book（链上限价单）
-- 流动性聚合（模拟 Uniswap V3 兑换路径）
-- 支持 ERC-4337 UserOp 的原子化交易
-- Swap + Paymaster 组合（一次 UserOp 完成兑换 + Gas 支付）
+# 本地节点
+anvil
 
-### 模块四：Payment Splitter 支付协议
+# 部署
+forge script script/Deploy.s.sol --rpc-url $RPC_URL --broadcast
 
-- 多方支付分账（按比例 / 固定金额）
-- 基于 Session Key 的自动支付授权
-- 流式支付（Streaming Payment，参考 Superfluid 模型简化版）
-- 一次签名多笔支付（EIP-712）
-
-### 模块五：安全审计（自带）
-
-- 对全部合约进行 Slither 静态分析
-- Foundry PoC 复现常见漏洞场景（重入、预言机、权限）
-- 不变量测试（Invariant Testing）
-- 输出审计报告
-
-### 加分模块（可选，在核心模块完成后）
-
-- 将核心逻辑用 Move 语言移植到 Sui
-- 跨链消息（LayerZero / CCIP 集成）
-
-## 开发规范
-
-### 编码规范
-
-- Solidity 版本：^0.8.20
-- 使用 `forge` 进行编译 / 测试 / 部署
-- 合约命名：`NounVerb`（如 `SessionKeyManager`、`TokenPaymaster`）
-- 接口命名：`I` 前缀（如 `ISwapHub`、`IPaymentSplitter`）
-- 测试命名：`test_FuncName_Scenario`（如 `test_swap_WithInsufficientBalance_ShouldRevert`）
-- **必须为每个合约编写**：单元测试 + 模糊测试 + 不变性测试
-
-### 安全规范（绝对禁止）
-
-- **禁止将任何私钥、助记词、API Key 写入文件或代码**
-- 所有配置文件使用 `.env` 并通过 `.gitignore` 排除
-- 合约中禁止使用 `tx.origin` 进行授权判断
-- 外部调用必须遵循 Checks-Effects-Interactions 模式
-- 使用 OpenZeppelin 的 `ReentrancyGuard` / `Pausable` / `Ownable`
-- 权限控制使用 `AccessControl`，不使用单 `owner` 模式
-
-### AI 辅助实践
-
-- 使用 AI 助手进行代码生成、重构和优化
-- 每次 AI 交互前先明确输出目标（合约 / 测试 / 分析）
-- AI 生成的代码必须经过人工 Code Review
-- 利用 AI 辅助编写 PoC 和攻击路径分析
-
-### 工作流程
-
-1. Fork 项目 → 开发功能分支
-2. 编写合约 → 单元测试（Forge）
-3. 模糊测试 + 不变量测试
-4. Slither 静态分析
-5. 安全 PoC 验证关键漏洞
-6. 部署到测试网
-7. 撰写 README 和演示
+# 验证合约
+forge verify-contract <address> src/account/SmartWallet.sol:SmartWallet --chain <chain>
+```
 
 ## 项目结构
 
 ```
 aa-paymaster-swap-hub/
 ├── src/
-│   ├── account/           # ERC-4337 钱包
-│   │   ├── SmartWallet.sol
-│   │   └── SessionKeyManager.sol
-│   ├── paymaster/         # Paymaster 实现
-│   │   ├── VerifyingPaymaster.sol
-│   │   └── TokenPaymaster.sol
-│   ├── swap/              # DEX Swap
-│   │   ├── SwapHub.sol
-│   │   └── LimitOrderBook.sol
-│   └── payment/           # 支付协议
-│       ├── PaymentSplitter.sol
-│       └── StreamingPayment.sol
-├── test/
 │   ├── account/
+│   │   ├── SmartWallet.sol          # ERC-4337 钱包（UUPS 可升级）
+│   │   └── SessionKeyManager.sol    # Session Key 授权（EIP-712）
 │   ├── paymaster/
+│   │   ├── VerifyingPaymaster.sol   # 签名验证 Paymaster
+│   │   └── TokenPaymaster.sol       # ERC-20 代币付 Gas
 │   ├── swap/
-│   └── payment/
+│   │   ├── SwapHub.sol             # DEX 聚合路由
+│   │   └── LimitOrderBook.sol       # 链上限价单
+│   ├── payment/
+│   │   ├── PaymentSplitter.sol      # 多方支付分账
+│   │   └── StreamingPayment.sol     # 流式支付
+│   └── interfaces/
+│       └── ISessionKeyManager.sol
+├── test/
+│   ├── SmartWalletTest.t.sol       # 17 个核心测试
+│   └── SwapPaymentTest.t.sol       # Swap + Payment 测试
 ├── script/
-│   └── Deploy.s.sol
-├── lib/                   # Git submodules
-│   ├── forge-std/
-│   ├── openzeppelin-contracts/
-│   └── account-abstraction/
-├── security/              # 安全审计报告
-│   └── audit-report.md
+│   ├── Deploy.s.sol                # 全系统部署
+│   └── DeployWallet.s.sol          # 单钱包部署
+├── security/
+│   └── audit-report.md             # 安全审计报告
 ├── foundry.toml
 ├── .env.example
 ├── CLAUDE.md
+├── PROMPT.md
 └── README.md
 ```
 
-## 重要参考链接
+## 合约说明
 
-- ERC-4337 标准：https://eips.ethereum.org/EIPS/eip-4337
-- ERC-6900 模块化钱包：https://eips.ethereum.org/EIPS/eip-6900
-- Foundry Book：https://book.getfoundry.sh/
-- OpenZeppelin Contracts：https://docs.openzeppelin.com/contracts
-- account-abstraction 参考实现：https://github.com/eth-infinitism/account-abstraction
-- Slither：https://github.com/crytic/slither
-"
-}
+### SmartWallet
+
+ERC-4337 兼容的智能合约钱包。
+- 实现 IAccount 接口
+- 支持 EOA owner 签名验证
+- 支持 Session Key 委托验证
+- UUPS 可升级模式
+- 单笔和批量交易执行
+
+### SessionKeyManager
+
+Session Key 授权管理。
+- EIP-712 类型签名创建 session key
+- 时间限制（validAfter / validUntil）
+- 调用目标白名单
+- 函数选择器白名单
+- 单笔交易价值上限
+- Owner 可随时撤销
+
+### VerifyingPaymaster
+
+签名验证式 Paymaster。
+- EIP-712 签名授权赞助 gas
+- 可配置签名密钥
+- 继承 BasePaymaster 的押金和提现
+
+### TokenPaymaster
+
+ERC-20 代币付 Gas。
+- 用户用 ERC-20 代币支付 gas 费用
+- 可配置代币价格
+- postOp 阶段结算
+
+### SwapHub
+
+DEX 兑换聚合器。
+- 对接 Uniswap V3 风格路由器
+- 支持用户直接兑换和钱包内兑换
+- 滑点保护
+
+### LimitOrderBook
+
+链上限价单簿。
+- EIP-712 签名创建订单
+- 支持部分成交
+- Maker 可取消订单
+
+### PaymentSplitter
+
+多方支付分账。
+- 按比例模式（basis points）
+- 固定金额模式
+- 拉取式申领（pull-based）
+- 支持 ETH 和 ERC-20
+
+### StreamingPayment
+
+流式支付。
+- 每秒持续流式转账
+- 实时累计计算
+- 接收方可随时提取
+- 发送方可取消并获得剩余退款
+
+## 测试规范
+
+- 测试命名：`test_FuncName_Scenario`
+- 覆盖：正常路径 + 边界情况 + 错误路径
+- 合约测试必须测试：初始化、权限控制、核心功能、安全边界
+
+## 安全规范（绝对禁止）
+
+- **禁止将任何私钥、助记词、API Key 写入文件或代码**
+- 使用 .env 文件并通过 .gitignore 排除
+- 外部调用遵循 Checks-Effects-Interactions 模式
+
+## 开发流程
+
+1. 确定功能需求
+2. 编写合约代码
+3. 编写测试（单元 + 模糊 + 不变量）
+4. forge build + forge test
+5. Slither 静态分析
+6. 安全 PoC 验证
+7. 部署到测试网
+8. 更新文档
